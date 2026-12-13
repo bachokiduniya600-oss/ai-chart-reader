@@ -47,7 +47,7 @@ if img_15m and img_5m:
                     )
                     input_list = list((prompt_text, image_15, image_5))
                     response = client.models.generate_content(
-                        model="gemini-2.5-flash",
+                        model="gemini-3.5-flash-lite",
                         contents=input_list
                     )
                     st.divider()
