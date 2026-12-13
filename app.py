@@ -22,7 +22,11 @@ if img_15m and img_5m:
     image_15 = Image.open(img_15m)
     image_5 = Image.open(img_5m)
 
-    st.image(, caption=["15-Min Chart", "5-Min Chart"], width=300)
+    c1, c2 = st.columns(2)
+    with c1:
+        st.image(image_15, caption="15-Min Chart", use_container_width=True)
+    with c2:
+        st.image(image_5, caption="5-Min Chart", use_container_width=True)
 
     if st.button("🔍 चार्ट का विश्लेषण करें (Analyze Charts)", type="primary"):
         if not api_key:
@@ -31,19 +35,20 @@ if img_15m and img_5m:
             with st.spinner("AI दोनों चार्ट्स को पढ़ रहा है..."):
                 try:
                     client = genai.Client(api_key=api_key)
-                    prompt = """
-                    आप एक अनुभवी भारतीय स्टॉक मार्केट टेक्निकल एनालिस्ट हैं।
-                    पहली इमेज 15-मिनट का चार्ट है और दूसरी इमेज 5-मिनट का चार्ट है।
-                    दोनों चार्ट्स को मिलाकर सरल हिंदी में बताएं:
-                    1. मुख्य ट्रेंड (15m के हिसाब से तेज़ी, मंदी या साइडवेज)
-                    2. सटीक Support और Resistance लेवल्स (प्राइस नंबर लिखें)
-                    3. Fake Breakout या ट्रैप का खतरा (कैंडल की Wicks देखकर बताएं)
-                    4. पेपर ट्रेडिंग आइडिया: संभावित Entry ज़ोन, Safe Target (रुकावट से 10 पॉइंट पहले), और Stop-Loss।
-                    अंत में यह भी लिखें कि यह केवल शैक्षणिक विश्लेषण है।
-                    """
+                    prompt_text = (
+                        "आप एक अनुभवी भारतीय स्टॉक मार्केट टेक्निकल एनालिस्ट हैं। "
+                        "पहली इमेज 15-मिनट का चार्ट है और दूसरी इमेज 5-मिनट का चार्ट है। "
+                        "दोनों चार्ट्स को मिलाकर सरल हिंदी में बताएं:\n"
+                        "1. मुख्य ट्रेंड (15m के हिसाब से तेज़ी, मंदी या साइडवेज)\n"
+                        "2. सटीक Support और Resistance लेवल्स (प्राइस नंबर लिखें)\n"
+                        "3. Fake Breakout या ट्रैप का खतरा (कैंडल की Wicks देखकर बताएं)\n"
+                        "4. पेपर ट्रेडिंग आइडिया: संभावित Entry ज़ोन, Safe Target (रुकावट से 10 पॉइंट पहले), और Stop-Loss।\n"
+                        "अंत में यह भी लिखें कि यह केवल शैक्षणिक विश्लेषण है।"
+                    )
+                    input_list = list((prompt_text, image_15, image_5))
                     response = client.models.generate_content(
                         model="gemini-2.5-flash",
-                        contents=
+                        contents=input_list
                     )
                     st.divider()
                     st.subheader("🧭 AI चार्ट विश्लेषण रिपोर्ट")
