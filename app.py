@@ -51,6 +51,36 @@ with col2:
             f"**Option खरीद:** ₹{t['opt_buy']} (**लगी पूंजी: ₹{t['capital']:,}**)"
         )
 
+        ex_col1, ex_col2, ex_col3 = st.columns([1.2, 1, 1])
+        with ex_col1:
+            manual_sell_ltp = st.number_input("बिक्री Option भाव (LTP ₹):", value=float(t["opt_sl"]), step=5.0, key="m_ltp")
+        with ex_col2:
+            if st.button("✅ Target Hit (बंद करें)", use_container_width=True):
+                closed_t = t.copy()
+                sell_val = round(manual_sell_ltp * 10, 2)
+                pnl_rs = round(sell_val - float(t["capital"]), 2)
+                closed_t["बिक्री भाव (Opt)"] = f"₹{manual_sell_ltp}"
+                closed_t["बिक्री मूल्य (₹)"] = f"₹{sell_val:,.0f}"
+                closed_t["शुद्ध लाभ/हानि (₹)"] = f"+₹{pnl_rs:,.0f}" if pnl_rs >= 0 else f"-₹{abs(pnl_rs):,.0f}"
+                closed_t["परिणाम"] = "✅ TARGET HIT"
+                closed_t["बंद समय"] = datetime.now().strftime("%I:%M %p")
+                st.session_state.trade_history.append(closed_t)
+                st.session_state.active_trade = None
+                st.rerun()
+        with ex_col3:
+            if st.button("❌ SL Hit (बंद करें)", use_container_width=True):
+                closed_t = t.copy()
+                sell_val = round(manual_sell_ltp * 10, 2)
+                pnl_rs = round(sell_val - float(t["capital"]), 2)
+                closed_t["बिक्री भाव (Opt)"] = f"₹{manual_sell_ltp}"
+                closed_t["बिक्री मूल्य (₹)"] = f"₹{sell_val:,.0f}"
+                closed_t["शुद्ध लाभ/हानि (₹)"] = f"+₹{pnl_rs:,.0f}" if pnl_rs >= 0 else f"-₹{abs(pnl_rs):,.0f}"
+                closed_t["परिणाम"] = "❌ SL HIT"
+                closed_t["बंद समय"] = datetime.now().strftime("%I:%M %p")
+                st.session_state.trade_history.append(closed_t)
+                st.session_state.active_trade = None
+                st.rerun()
+
     if uploaded_img is not None:
         btn_label = "🚀 पिछली फोटो से तुलना करें और फैसला लें" if st.session_state.prev_img is not None else "🚀 इस पहली फोटो का विश्लेषण करें और मेमोरी में सेव करें"
         if st.button(btn_label, type="primary", use_container_width=True):
@@ -92,10 +122,24 @@ with col2:
                             contents_list.append(st.session_state.prev_img)
                         contents_list.append(curr_img)
 
-                        response = client.models.generate_content(
-                            model="gemini-3.5-flash-lite",
-                            contents=contents_list
-                        )
+                        response = None
+                        for m_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash"]:
+                            try:
+                                response = client.models.generate_content(
+                                    model=m_name,
+                                    contents=contents_list
+                                )
+                                break
+                            except Exception as retry_err:
+                                if "503" in str(retry_err) or "UNAVAILABLE" in str(retry_err):
+                                    time.sleep(2)
+                                    continue
+                                else:
+                                    raise retry_err
+
+                        if response is None:
+                            raise Exception("Google सर्वर पर अभी बहुत अधिक भीड़ है, कृपया 10 सेकंड बाद दोबारा बटन दबाएं।")
+
                         raw = response.text.strip().replace("```json", "").replace("```", "").strip()
                         res_data = json.loads(raw)
 
@@ -117,65 +161,3 @@ with col2:
                                 st.session_state.trade_history.append(closed_t)
                                 st.session_state.active_trade = None
 
-                        if st.session_state.active_trade is None and res_data["signal"] in ["BUY CALL", "BUY PUT"]:
-                            opt_b = float(res_data.get("opt_buy_price", 0))
-                            cap_used = round(opt_b * 10, 2)
-                                                   response = None
-                        for m_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash"]:
-                            try:
-                                response = client.models.generate_content(
-                                    model=m_name,
-                                    contents=contents_list
-                                )
-                                break
-                            except Exception as retry_err:
-                                if "503" in str(retry_err) or "UNAVAILABLE" in str(retry_err):
-                                    time.sleep(2)
-                                    continue
-                                else:
-                                    raise retry_err
-                        if response is None:
-                            raise Exception("Google सर्वर पर अभी बहुत अधिक भीड़ है, कृपया 10 सेकंड बाद दोबारा बटन दबाएं।")
-                                "fut_entry": res_data["fut_entry"],
-                                "fut_target": res_data["fut_target"],
-                                "fut_sl": res_data["fut_sl"],
-                                "opt_buy": opt_b,
-                                "opt_target": float(res_data.get("opt_target_price", opt_b + 80)),
-                                "opt_sl": float(res_data.get("opt_sl_price", opt_b - 50)),
-                                "capital": cap_used,
-                                "लगी पूंजी (₹)": f"₹{cap_used:,.0f}"
-                            }
-
-                        st.session_state.prev_img = curr_img
-                        st.session_state.prev_time = datetime.now().strftime("%I:%M %p")
-                        st.session_state.gold_verdict = res_data["analysis_hindi"]
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"त्रुटि आई: {e}")
-
-        if st.session_state.gold_verdict:
-            st.markdown(st.session_state.gold_verdict)
-    else:
-        st.info("👈 बाईं तरफ Groww के Gold Mini Terminal की फोटो अपलोड करें—1st फोटो से भी तुरंत काम होगा और 2nd फोटो पर तुलना भी होगी।")
-
-st.divider()
-st.subheader("📊 1-लॉट (100g) वर्चुअल पेपर-ट्रेडिंग स्कोरकार्ड और ₹ हिसाब")
-
-if st.button("🗑️ पुराना हिसाब और फोटो मेमोरी साफ करें"):
-    st.session_state.active_trade = None
-    st.session_state.trade_history = []
-    st.session_state.gold_verdict = ""
-    st.session_state.prev_img = None
-    st.session_state.prev_time = ""
-    st.rerun()
-
-if st.session_state.trade_history:
-    display_cols = ["समय", "बंद समय", "signal", "strike", "लगी पूंजी (₹)", "बिक्री मूल्य (₹)", "शुद्ध लाभ/हानि (₹)", "परिणाम"]
-    hist_df = pd.DataFrame(st.session_state.trade_history)[display_cols]
-
-    wins = len(hist_df[hist_df["परिणाम"].str.contains("TARGET")])
-    total = len(hist_df)
-
-    net_pnl = 0.0
-    for row in st.session_state.trade_history:
-        val_str = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "").replace(",", "").replace("+", "")
