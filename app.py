@@ -26,7 +26,8 @@ def send_tg_alert(text_msg):
         return False
     try:
                 api_url = "https://" + "api.telegram.org" + "/bot" + str(tg_token).strip() + "/sendMessage"
-        r = requests.post(
+       
+     r = requests.post(
             api_url,
             data={"chat_id": str(tg_chat).strip(), "text": text_msg},
             timeout=8
