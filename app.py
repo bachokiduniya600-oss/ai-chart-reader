@@ -126,7 +126,7 @@ with col2:
                         contents_list.append(curr_img)
 
                         response = None
-                                                for m_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]:
+                        for m_name in ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-flash-lite"]:
                             try:
                                 response = client.models.generate_content(
                                     model=m_name,
