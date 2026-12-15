@@ -1,84 +1,67 @@
-import pandas as pd
 import streamlit as st
 from google import genai
 from PIL import Image
 
-st.set_page_config(page_title="Liquidity & Pullback Map Reader", layout="centered")
+st.set_page_config(page_title="Gold Mini Pro Radar (MCX)", page_icon="🪙", layout="wide")
 
-st.title("🗺️ Chart Liquidity & Pullback Map")
-st.caption("जूम किए हुए 15m और 5m चार्ट डालें + (वैकल्पिक) डेटा जोड़कर डबल कन्फर्मेशन पाएं")
+st.title("🪙 Gold Mini Pro Radar — रात के बाज़ार का विशेषज्ञ")
+st.caption("Groww MCX Terminal (5-Min Chart + VWAP + Volume + Option Chain) की एक ही फोटो डालें और पक्का प्लान पाएं।")
 
-with st.sidebar:
-    st.header("🔑 AI Settings")
-    api_key = st.text_input("Google Gemini API Key डालें", type="password")
-    st.caption("मुफ्त Key के लिए https://google.com पर जाएं")
-    st.divider()
-    st.info("💡 **बेस्ट रिजल्ट टिप:** चार्ट को थोड़ा **ज़ूम (Zoom-in)** करके अपलोड करें (पिछले 1-2 दिन की कैंडल्स)।")
+# API Key प्राप्त करें
+api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY", "")
+if not api_key:
+    api_key = st.sidebar.text_input("🔑 अपनी Google Gemini API Key डालें:", type="password")
 
-col1, col2 = st.columns(2)
+if "gold_verdict" not in st.session_state:
+    st.session_state.gold_verdict = ""
+
+col1, col2 = st.columns([1.2, 1])
+
 with col1:
-    img_15m = st.file_uploader("1️⃣ 15-मिनट चार्ट (बड़े लेवल्स के लिए)", type=["png", "jpg", "jpeg"])
+    uploaded_img = st.file_uploader("📸 Groww Gold Mini Terminal का पूरा स्क्रीनशॉट अपलोड करें", type=["png", "jpg", "jpeg"])
+    if uploaded_img is not None:
+        img = Image.open(uploaded_img)
+        st.image(img, caption="Gold Mini (Chart + VWAP + Volume + Option Chain)", use_container_width=True)
+
 with col2:
-    img_5m = st.file_uploader("2️⃣ 5-मिनट चार्ट (करीबी चाल के लिए)", type=["png", "jpg", "jpeg"])
+    st.subheader("🎯 ट्रेड विश्लेषण और पक्का प्लान")
+    if uploaded_img is not None:
+        if st.button("🚀 Gold Mini का सटीक फैसला निकालें", type="primary", use_container_width=True):
+            if not api_key:
+                st.error("⚠️ कृपया API Key डालें।")
+            else:
+                with st.spinner("AI चार्ट, VWAP, Volume और Option Chain के Greeks का मिलान कर रहा है..."):
+                    try:
+                        client = genai.Client(api_key=api_key)
+                        gold_prompt = (
+                            "आप MCX Gold Mini (GOLDM) के एक अनुभवी और अनुशासित इंट्राडे विश्लेषक हैं। "
+                            "इस स्क्रीनशॉट में बाईं तरफ 5-मिनट चार्ट (VWAP की हल्की नीली रेखा, नीचे Volume पट्टियाँ, Regression Trend चैनल और सपोर्ट/रेजिस्टेंस लाइन्स) "
+                            "और दाईं तरफ Option Chain (Theta, Delta, IV, Call OI, Call LTP, Strike, Put LTP, Put OI) दी गई है।\n\n"
+                            "इन सभी का गहराई से मिलान करके सरल हिंदी में केवल इन 5 बिंदुओं में सटीक जवाब दें:\n"
+                            "1. 🚦 **अंतिम फैसला (BUY CALL / BUY PUT / या 🛑 अभी रुकें):** यदि कीमत चैनल के बीच में फंसी है या Volume कमज़ोर है, तो साफ 'अभी रुकें' बोलें। केवल तभी ट्रेड दें जब कम से कम 150–250 पॉइंट की साफ चाल (Breakout/Bounce) बन रही हो।\n"
+                            "2. 📊 **चार्ट + VWAP + Volume की गवाही:** कीमत VWAP के ऊपर है या नीचे, Regression चैनल किस तरफ झुक रहा है, और Volume क्या संकेत दे रहा है?\n"
+                            "3. ⛓️ **Option Chain (OI) की असली चाल:** किस स्ट्राइक पर Call Writers या Put Writers डर कर भाग रहे हैं (Negative %) और कहाँ मज़बूत दीवार है?\n"
+                            "4. 🎯 **सही ATM स्ट्राइक और Greeks (1 लॉट = 100g):** यदि ट्रेड बन रहा है, तो सबसे सही ATM स्ट्राइक (जैसे 1,25,500 CE या PE), उसका मौजूदा भाव (LTP), Delta (रफ़्तार) और Theta (Time Decay) लिखें।\n"
+                            "5. 🛡️ **सटीक लेवल्स (Gold Mini Futures के भाव में):**\n"
+                            "   - **Entry भाव:** ...\n"
+                            "   - **Safe Exit (लक्ष्य से 20 पॉइंट पहले):** ...\n"
+                            "   - **सख्त Stop-Loss:** ..."
+                        )
+                        response = client.models.generate_content(
+                            model="gemini-3.5-flash-lite",
+                            contents=[gold_prompt, img]
+                        )
+                        st.session_state.gold_verdict = response.text
+                    except Exception as e:
+                        st.error(f"त्रुटि आई: {e}")
 
-# --- नया फीचर: वैकल्पिक (Optional) अतिरिक्त डेटा बॉक्स ---
-with st.expander("➕ ज्यादा भरोसे के लिए अतिरिक्त डेटा जोड़ें (Optional)"):
-    extra_notes = st.text_input(
-        "कल का हाई/लो या कोई खास लेवल लिखें (जैसे: PDH 218, PDL 209)",
-        placeholder="यहाँ लिखें (खाली भी छोड़ सकते हैं)..."
-    )
-    opt_csv = st.file_uploader("या Nifty/BankNifty की Option Chain CSV फाइल डालें (Optional)", type=["csv"])
-
-if img_15m and img_5m:
-    image_15 = Image.open(img_15m)
-    image_5 = Image.open(img_5m)
-
-    c1, c2 = st.columns(2)
-    with c1:
-        st.image(image_15, caption="15-Min Zoomed Chart", use_container_width=True)
-    with c2:
-        st.image(image_5, caption="5-Min Zoomed Chart", use_container_width=True)
-
-    if st.button("🗺️ चार्ट और डेटा का मैप निकालें", type="primary"):
-        if not api_key:
-            st.error("⚠️ कृपया बाईं तरफ (Sidebar `>`) अपनी Google API Key डालें।")
-        else:
-            with st.spinner("AI चार्ट और अतिरिक्त डेटा को मिलाकर विश्लेषण कर रहा है..."):
-                try:
-                    # अगर CSV अपलोड की गई है, तो उसका मुख्य डेटा पढ़ें
-                    csv_summary = ""
-                    if opt_csv is not None:
-                        raw_df = pd.read_csv(opt_csv, skiprows=2, header=None)
-                        csv_summary = f"\nअतिरिक्त NSE Option Chain डेटा (टॉप पंक्तियाँ):\n{raw_df.dropna(how='all').head(25).to_string()}"
-
-                    notes_summary = f"\nयूजर द्वारा दिए गए मुख्य लेवल्स: {extra_notes}" if extra_notes else ""
-
-                    client = genai.Client(api_key=api_key)
-                    prompt_text = (
-                        "आप एक प्राइस-एक्शन और लिक्विडिटी (Smart Money Concepts) विशेषज्ञ हैं। "
-                        "पहली इमेज 15-मिनट का ज़ूम किया हुआ चार्ट है और दूसरी इमेज 5-मिनट का ज़ूम किया हुआ चार्ट है। "
-                        f"{notes_summary}{csv_summary}\n\n"
-                        "चार्ट और दिए गए अतिरिक्त डेटा (यदि उपलब्ध हो) को मिलाकर एक साफ मैप सरल हिंदी में समझाएं:\n\n"
-                        "### 1. असली Support और Resistance एरिया\n"
-                        "- **ऊपर का Resistance ज़ोन:** [सटीक प्राइस रेंज]\n"
-                        "- **नीचे का Support ज़ोन:** [सटीक प्राइस रेंज]\n\n"
-                        "### 2. भीड़ के Stop-Loss (Liquidity) कहाँ छिपे हैं?\n"
-                        "- **ऊपर का SL ज़ोन (Buy Side Liquidity):** स्विंग हाई / ऊपरी बत्तियों के ऊपर या OI के हिसाब से कहाँ स्टॉप-लॉस लगे हैं?\n"
-                        "- **नीचे का SL ज़ोन (Sell Side Liquidity):** स्विंग लो / निचली बत्तियों के नीचे या OI के हिसाब से कहाँ स्टॉप-लॉस लगे हैं?\n\n"
-                        "### 3. बाज़ार कहाँ से Pullback ले सकता है या नीचे जा सकता है?\n"
-                        "- **तेज़ी का रास्ता (Pullback / Bounce):** किस सटीक लेवल से टकराकर वापस ऊपर मुड़ सकता है और कहाँ तक जा सकता है?\n"
-                        "- **मंदी का रास्ता (Rejection / Breakdown):** किस सटीक लेवल से टकराकर वापस नीचे गिर सकता है और कहाँ तक आ सकता है?\n\n"
-                        "*(नोट: यह विश्लेषण केवल शैक्षणिक और पेपर ट्रेडिंग अभ्यास के लिए है।)*"
-                    )
-                    input_list = list((prompt_text, image_15, image_5))
-                    response = client.models.generate_content(
-                        model="gemini-3.5-flash-lite",
-                        contents=input_list
-                    )
-                    st.divider()
-                    st.subheader("🧭 लिक्विडिटी और पुलबैक मैप रिपोर्ट")
-                    st.markdown(response.text)
-                except Exception as e:
-                    st.error(f"एरर आया: {e}")
-else:
-    st.info("👆 ऊपर दोनों बॉक्स में ज़ूम किए हुए 15-मिनट और 5-मिनट के चार्ट अपलोड करें।")
+        if st.session_state.gold_verdict:
+            st.markdown(st.session_state.gold_verdict)
+    else:
+        st.info("👈 बाईं तरफ Groww के Gold Mini Terminal की फोटो अपलोड करें—फैसला यहाँ दिखेगा।")
+        st.markdown("""
+        **रात के लिए 3 सुनहरे नियम:**
+        * ⏰ **सही समय:** शाम **6:30 PM से रात 10:00 PM** (अमेरिकी बाज़ार सत्र)।
+        * ⚠️ **खबर अलर्ट:** रात **7:00 PM और 8:30 PM** के ठीक पहले नए सौदे से बचें।
+        * 1️⃣ **1-Lot नियम:** पूरे हफ्ते केवल **1 लॉट** में ही अभ्यास करें।
+        """)
