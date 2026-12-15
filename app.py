@@ -15,7 +15,6 @@ api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY
 if not api_key:
     api_key = st.sidebar.text_input("🔑 अपनी Google Gemini API Key डालें:", type="password")
 
-# स्थायी मेमोरी (Session State)
 if "gold_verdict" not in st.session_state:
     st.session_state.gold_verdict = ""
 if "prev_img" not in st.session_state:
@@ -146,7 +145,6 @@ with col2:
     else:
         st.info("👈 बाईं तरफ Groww के Gold Mini Terminal की फोटो अपलोड करें—1st फोटो से भी तुरंत काम होगा और 2nd फोटो पर तुलना भी होगी।")
 
-# नीचे पक्का स्कोरकार्ड और JPEG फोटो में रिकॉर्ड सेव करने की सुविधा
 st.divider()
 st.subheader("📊 1-लॉट (100g) वर्चुअल पेपर-ट्रेडिंग स्कोरकार्ड और ₹ हिसाब")
 
@@ -167,3 +165,4 @@ if st.session_state.trade_history:
 
     net_pnl = 0.0
     for row in st.session_state.trade_history:
+        val_str = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "").replace(",", "").replace("+", "")
