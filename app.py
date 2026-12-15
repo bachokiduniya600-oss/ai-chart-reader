@@ -29,9 +29,6 @@ def send_tg_alert(text_msg):
     r = requests.post(api_url, data={"chat_id": str(tg_chat).strip(), "text": text_msg}, timeout=8)
     return r.status_code == 200
 
-        st.error(f"कनेक्शन त्रुटि: {e}")
-        return False
-
 if "gold_verdict" not in st.session_state:
     st.session_state.gold_verdict = ""
 if "prev_img" not in st.session_state:
