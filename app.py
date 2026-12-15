@@ -3,6 +3,7 @@ import pandas as pd
 import json
 import io
 import time
+import requests
 from datetime import datetime
 from google import genai
 from PIL import Image, ImageDraw
@@ -15,6 +16,20 @@ st.caption("1st फोटो डालें तो तुरंत पूरा
 api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY", "")
 if not api_key:
     api_key = st.sidebar.text_input("🔑 अपनी Google Gemini API Key डालें:", type="password")
+
+tg_token = st.secrets.get("TELEGRAM_TOKEN", "")
+tg_chat = st.secrets.get("TELEGRAM_CHAT_ID", "")
+
+def send_tg_alert(text_msg):
+    if tg_token and tg_chat:
+        try:
+            requests.post(
+                f"https://telegram.org{tg_token}/sendMessage",
+                data={"chat_id": tg_chat, "text": text_msg, "parse_mode": "Markdown"},
+                timeout=5
+            )
+        except:
+            pass
 
 if "gold_verdict" not in st.session_state:
     st.session_state.gold_verdict = ""
