@@ -164,6 +164,7 @@ with col2:
                             opt_b = float(res_data.get("opt_buy_price", 0))
                             cap_used = round(opt_b * 10, 2)
                             st.session_state.active_trade = {
+                                                            send_tg_alert(f"🪙 *GOLD MINI अलर्ट!*\nसिग्नल: *{res_data['signal']}* ({res_data['strike']})\nEntry: *{res_data['fut_entry']}* | Target: *{res_data['fut_target']}* | SL: *{res_data['fut_sl']}*")
                                 "समय": datetime.now().strftime("%I:%M %p"),
                                 "signal": res_data["signal"],
                                 "strike": res_data["strike"],
