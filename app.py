@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 st.set_page_config(page_title="Gold Mini Pro Radar (MCX)", page_icon="🪙", layout="wide")
 
 st.title("🪙 Gold Mini Pro Radar — स्मार्ट 1-फोटो व 2-फोटो तुलना")
-st.caption("1st फोटो डालें तो तुरंत पूरा विश्लेषण मिलेगा; 2nd फोटो डालें तो पिछली फोटो से तुलना + 1 लॉट (100g) ₹ हिसाब भी मिलेगा।")
+st.caption("1st फोटो डालें तो तुरंत पूरा विश्लेषण मिलेगा; 2nd फोटो डालें तो पिछली फोटो से तुलना + 1 लॉट (100g) ₹ हिसाब + Telegram अलर्ट भी मिलेगा।")
 
 api_key = st.secrets.get("GEMINI_API_KEY", "") or st.secrets.get("GOOGLE_API_KEY", "")
 if not api_key:
@@ -21,15 +21,24 @@ tg_token = st.secrets.get("TELEGRAM_TOKEN", "")
 tg_chat = st.secrets.get("TELEGRAM_CHAT_ID", "")
 
 def send_tg_alert(text_msg):
-    if tg_token and tg_chat:
-        try:
-            requests.post(
-                f"https://telegram.org{tg_token}/sendMessage",
-                data={"chat_id": tg_chat, "text": text_msg, "parse_mode": "Markdown"},
-                timeout=5
-            )
-        except:
-            pass
+    if not tg_token or not tg_chat:
+        st.error("⚠️ Secrets में TELEGRAM_TOKEN या TELEGRAM_CHAT_ID खाली है!")
+        return False
+    try:
+        api_url = "https://telegram.org" + str(tg_token).strip() + "/sendMessage"
+        r = requests.post(
+            api_url,
+            data={"chat_id": str(tg_chat).strip(), "text": text_msg},
+            timeout=8
+        )
+        if r.status_code == 200:
+            return True
+        else:
+            st.error(f"Telegram त्रुटि ({r.status_code}): {r.text}")
+            return False
+    except Exception as e:
+        st.error(f"कनेक्शन त्रुटि: {e}")
+        return False
 
 if "gold_verdict" not in st.session_state:
     st.session_state.gold_verdict = ""
@@ -54,8 +63,9 @@ with col2:
     st.subheader("🎯 लाइव विश्लेषण और 1-लॉट ₹ ट्रैकर")
 
     if st.button("🔔 Telegram अलर्ट टेस्ट करें"):
-        send_tg_alert("✅ बधाई हो! आपका *Gold Mini Pro Radar* अब आपके Telegram से जुड़ चुका है।")
-        st.success("संदेश भेज दिया गया है—अपना मोबाइल Telegram चेक करें!")
+        if send_tg_alert("✅ बधाई हो! आपका Gold Mini Pro Radar अब आपके @goldniftybot से जुड़ चुका है।"):
+            st.success("संदेश सफलतापूर्वक भेज दिया गया है—अपना मोबाइल Telegram चेक करें!")
+
     if st.session_state.prev_img is not None:
         st.info(f"🔄 **मेमोरी सक्रिय:** पिछली फोटो (**{st.session_state.prev_time}**) सुरक्षित है—बटन दबाते ही नई फोटो की उससे तुलना होगी।")
     else:
@@ -84,6 +94,7 @@ with col2:
                 closed_t["बंद समय"] = datetime.now().strftime("%I:%M %p")
                 st.session_state.trade_history.append(closed_t)
                 st.session_state.active_trade = None
+                send_tg_alert(f"🎯 GOLD MINI TARGET HIT! ({t['strike']}) | शुद्ध लाभ: {closed_t['शुद्ध लाभ/हानि (₹)']}")
                 st.rerun()
         with ex_col3:
             if st.button("❌ SL Hit (बंद करें)", use_container_width=True):
@@ -97,8 +108,8 @@ with col2:
                 closed_t["बंद समय"] = datetime.now().strftime("%I:%M %p")
                 st.session_state.trade_history.append(closed_t)
                 st.session_state.active_trade = None
+                send_tg_alert(f"🛑 GOLD MINI SL HIT! ({t['strike']}) | शुद्ध हानि: {closed_t['शुद्ध लाभ/हानि (₹)']}")
                 st.rerun()
-
     if uploaded_img is not None:
         btn_label = "🚀 पिछली फोटो से तुलना करें और फैसला लें" if st.session_state.prev_img is not None else "🚀 इस पहली फोटो का विश्लेषण करें और मेमोरी में सेव करें"
         if st.button(btn_label, type="primary", use_container_width=True):
@@ -119,6 +130,7 @@ with col2:
                             "केवल वैध JSON फॉर्मेट में जवाब दें:\n"
                             '{"prev_trade_status": "NONE, ACTIVE, TARGET_HIT, या SL_HIT", "curr_option_ltp": 2650.0, "signal": "BUY CALL, BUY PUT, या WAIT", "strike": "जैसे 1,25,500 CE या -", "fut_entry": 125700, "fut_target": 125900, "fut_sl": 125580, "opt_buy_price": 2620.0, "opt_target_price": 2720.0, "opt_sl_price": 2560.0, "analysis_hindi": "6 बिंदुओं में हिंदी विश्लेषण: 1. अंतिम फैसला, 2. पिछली फोटो से तुलना, 3. चार्ट+VWAP+Volume, 4. Option Chain व Greeks, 5. Futures व Option लेवल्स, 6. 1 लॉट (100g) का ₹ हिसाब"}'
                         )
+
                         contents_list = [gold_prompt]
                         if st.session_state.prev_img is not None:
                             contents_list.append(st.session_state.prev_img)
@@ -162,11 +174,12 @@ with col2:
                                 closed_t["बंद समय"] = datetime.now().strftime("%I:%M %p")
                                 st.session_state.trade_history.append(closed_t)
                                 st.session_state.active_trade = None
+                                send_tg_alert(f"📊 GOLD MINI ट्रेड बंद: {closed_t['परिणाम']} ({closed_t['strike']}) | शुद्ध हिसाब: {closed_t['शुद्ध लाभ/हानि (₹)']}")
 
                         if st.session_state.active_trade is None and res_data["signal"] in ["BUY CALL", "BUY PUT"]:
                             opt_b = float(res_data.get("opt_buy_price", 0))
                             cap_used = round(opt_b * 10, 2)
-                            st.session_state.active_trade = {                                 
+                            st.session_state.active_trade = {
                                 "समय": datetime.now().strftime("%I:%M %p"),
                                 "signal": res_data["signal"],
                                 "strike": res_data["strike"],
@@ -179,7 +192,13 @@ with col2:
                                 "capital": cap_used,
                                 "लगी पूंजी (₹)": f"₹{cap_used:,.0f}"
                             }
-                            send_tg_alert(f"🪙 *GOLD MINI अलर्ट!*\nसिग्नल: *{res_data['signal']}* ({res_data['strike']})\nEntry: *{res_data['fut_entry']}* | Target: *{res_data['fut_target']}* | SL: *{res_data['fut_sl']}*")
+                            send_tg_alert(
+                                f"🪙 GOLD MINI अलर्ट!\n"
+                                f"सिग्नल: {res_data['signal']} ({res_data['strike']})\n"
+                                f"Futures Entry: {res_data['fut_entry']} | Target: {res_data['fut_target']} | SL: {res_data['fut_sl']}\n"
+                                f"Option खरीद: ₹{opt_b} (1 Lot पूंजी: ₹{cap_used:,.0f})"
+                            )
+
                         st.session_state.prev_img = curr_img
                         st.session_state.prev_time = datetime.now().strftime("%I:%M %p")
                         st.session_state.gold_verdict = res_data["analysis_hindi"]
@@ -241,6 +260,3 @@ if st.session_state.trade_history:
 
     buf = io.BytesIO()
     card_img.save(buf, format="JPEG", quality=95)
-    st.download_button("📸 पूरा ₹ हिसाब JPEG फोटो में डाउनलोड करें", data=buf.getvalue(), file_name="Gold_Mini_PnL_Scorecard.jpg", mime="image/jpeg")
-else:
-    st.caption("अभी तक कोई ट्रेड पूरा नहीं हुआ है। जैसे ही AI कोई BUY सिग्नल देगा, वह 1 लॉट (100g) की पूंजी दर्ज करके अगली फोटो पर बिक्री व ₹ लाभ/हानि दिखाएगा।")
