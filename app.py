@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import json
 import io
+import time
 from datetime import datetime
 from google import genai
 from PIL import Image, ImageDraw
