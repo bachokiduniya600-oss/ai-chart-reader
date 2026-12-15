@@ -120,10 +120,22 @@ with col2:
                         if st.session_state.active_trade is None and res_data["signal"] in ["BUY CALL", "BUY PUT"]:
                             opt_b = float(res_data.get("opt_buy_price", 0))
                             cap_used = round(opt_b * 10, 2)
-                            st.session_state.active_trade = {
-                                "समय": datetime.now().strftime("%I:%M %p"),
-                                "signal": res_data["signal"],
-                                "strike": res_data["strike"],
+                                                   response = None
+                        for m_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-3.5-flash"]:
+                            try:
+                                response = client.models.generate_content(
+                                    model=m_name,
+                                    contents=contents_list
+                                )
+                                break
+                            except Exception as retry_err:
+                                if "503" in str(retry_err) or "UNAVAILABLE" in str(retry_err):
+                                    time.sleep(2)
+                                    continue
+                                else:
+                                    raise retry_err
+                        if response is None:
+                            raise Exception("Google सर्वर पर अभी बहुत अधिक भीड़ है, कृपया 10 सेकंड बाद दोबारा बटन दबाएं।")
                                 "fut_entry": res_data["fut_entry"],
                                 "fut_target": res_data["fut_target"],
                                 "fut_sl": res_data["fut_sl"],
