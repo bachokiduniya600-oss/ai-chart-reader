@@ -97,26 +97,10 @@ with col2:
                             "आप MCX Gold Mini (GOLDM) के अनुभवी विश्लेषक हैं। स्क्रीनशॉट में बाईं तरफ 5-Min चार्ट (VWAP, Volume, Regression Channel) और दाईं तरफ Option Chain (Theta, Delta, IV, Call OI, Call LTP, Strike, Put LTP, Put OI) है।\n"
                             f"स्थिति: {has_prev}\n"
                             f"वर्तमान सक्रिय वर्चुअल ट्रेड (1 Lot = 100g, Multiplier = 10): {active_info}\n\n"
-                            "नियम:\n"
-                            "- चाहे 1 फोटो हो या 2 फोटो, हर बार पूरा और स्पष्ट फैसला (BUY CALL, BUY PUT, या WAIT) दें।\n"
-                            "- यदि चाल साफ नहीं है या 150 पॉइंट से कम रास्ता है, तो signal में 'WAIT' दें।\n"
-                            "- Gold Mini में 1 Lot = 100g (यानी Option LTP × 10 = कुल रुपये)।\n\n"
-                            "केवल वैध JSON फॉर्मेट में जवाब दें (कोई अतिरिक्त टेक्स्ट या markdown नहीं):\n"
-                            "{\n"
-                            '  "prev_trade_status": "NONE (यदि कोई ट्रेड सक्रिय नहीं था), ACTIVE (यदि अभी भी चल रहा है), TARGET_HIT (यदि कीमत Target तक पहुँच गई), या SL_HIT (यदि Stop-Loss कट गया)",\n'
-                            '  "curr_option_ltp": 2650.0,\n'
-                            '  "signal": "BUY CALL, BUY PUT, या WAIT",\n'
-                            '  "strike": "जैसे 1,25,500 CE या 1,26,000 PE (यदि WAIT है तो - लिखें)",\n'
-                            '  "fut_entry": 125700,\n'
-                            '  "fut_target": 125900,\n'
-                            '  "fut_sl": 125580,\n'
-                            '  "opt_buy_price": 2620.0,\n'
-                            '  "opt_target_price": 2720.0,\n'
-                            '  "opt_sl_price": 2560.0,\n'
-                            '  "analysis_hindi": "6 स्पष्ट बिंदुओं में हिंदी विश्लेषण:\\n1. 🚦 **अंतिम फैसला:** ...\\n2. 🔄 **तुलना / ताज़ा बदलाव:** (1st फोटो हो तो मौजूदा स्थिति लिखें, 2nd फोटो हो तो पिछली फोटो से बदलाव लिखें)\\n3. 📊 **चार्ट + VWAP + Volume की गवाही:** ...\\n4. ⛓️ **Option Chain (OI) व Greeks (Delta/Theta):** ...\\n5. 🎯 **Futures व Option लेवल्स (Entry / Safe Exit / SL):** ...\\n6. 💰 **1 लॉट (100g) का ₹ हिसाब:** लगी पूंजी ₹..., संभावित मुनाफा ₹..., अधिकतम जोखिम ₹..."\n'
-                            "}"
+                            "नियम: चाहे 1 फोटो हो या 2 फोटो, हर बार पूरा और स्पष्ट फैसला (BUY CALL, BUY PUT, या WAIT) दें। यदि चाल साफ नहीं है या 150 पॉइंट से कम रास्ता है, तो signal में WAIT दें। Gold Mini में 1 Lot = 100g (Option LTP * 10 = कुल रुपये)।\n\n"
+                            "केवल वैध JSON फॉर्मेट में जवाब दें:\n"
+                            '{"prev_trade_status": "NONE, ACTIVE, TARGET_HIT, या SL_HIT", "curr_option_ltp": 2650.0, "signal": "BUY CALL, BUY PUT, या WAIT", "strike": "जैसे 1,25,500 CE या -", "fut_entry": 125700, "fut_target": 125900, "fut_sl": 125580, "opt_buy_price": 2620.0, "opt_target_price": 2720.0, "opt_sl_price": 2560.0, "analysis_hindi": "6 बिंदुओं में हिंदी विश्लेषण: 1. अंतिम फैसला, 2. पिछली फोटो से तुलना, 3. चार्ट+VWAP+Volume, 4. Option Chain व Greeks, 5. Futures व Option लेवल्स, 6. 1 लॉट (100g) का ₹ हिसाब"}'
                         )
-
                         contents_list = [gold_prompt]
                         if st.session_state.prev_img is not None:
                             contents_list.append(st.session_state.prev_img)
@@ -161,3 +145,84 @@ with col2:
                                 st.session_state.trade_history.append(closed_t)
                                 st.session_state.active_trade = None
 
+                        if st.session_state.active_trade is None and res_data["signal"] in ["BUY CALL", "BUY PUT"]:
+                            opt_b = float(res_data.get("opt_buy_price", 0))
+                            cap_used = round(opt_b * 10, 2)
+                            st.session_state.active_trade = {
+                                "समय": datetime.now().strftime("%I:%M %p"),
+                                "signal": res_data["signal"],
+                                "strike": res_data["strike"],
+                                "fut_entry": res_data["fut_entry"],
+                                "fut_target": res_data["fut_target"],
+                                "fut_sl": res_data["fut_sl"],
+                                "opt_buy": opt_b,
+                                "opt_target": float(res_data.get("opt_target_price", opt_b + 80)),
+                                "opt_sl": float(res_data.get("opt_sl_price", opt_b - 50)),
+                                "capital": cap_used,
+                                "लगी पूंजी (₹)": f"₹{cap_used:,.0f}"
+                            }
+
+                        st.session_state.prev_img = curr_img
+                        st.session_state.prev_time = datetime.now().strftime("%I:%M %p")
+                        st.session_state.gold_verdict = res_data["analysis_hindi"]
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"त्रुटि आई: {e}")
+
+        if st.session_state.gold_verdict:
+            st.markdown(st.session_state.gold_verdict)
+    else:
+        st.info("👈 बाईं तरफ Groww के Gold Mini Terminal की फोटो अपलोड करें—1st फोटो से भी तुरंत काम होगा और 2nd फोटो पर तुलना भी होगी।")
+
+st.divider()
+st.subheader("📊 1-लॉट (100g) वर्चुअल पेपर-ट्रेडिंग स्कोरकार्ड और ₹ हिसाब")
+
+if st.button("🗑️ पुराना हिसाब और फोटो मेमोरी साफ करें"):
+    st.session_state.active_trade = None
+    st.session_state.trade_history = []
+    st.session_state.gold_verdict = ""
+    st.session_state.prev_img = None
+    st.session_state.prev_time = ""
+    st.rerun()
+
+if st.session_state.trade_history:
+    display_cols = ["समय", "बंद समय", "signal", "strike", "लगी पूंजी (₹)", "बिक्री मूल्य (₹)", "शुद्ध लाभ/हानि (₹)", "परिणाम"]
+    hist_df = pd.DataFrame(st.session_state.trade_history)[display_cols]
+
+    wins = len(hist_df[hist_df["परिणाम"].str.contains("TARGET")])
+    total = len(hist_df)
+
+    net_pnl = 0.0
+    for row in st.session_state.trade_history:
+        val_str = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "").replace(",", "").replace("+", "")
+        net_pnl += float(val_str)
+
+    pnl_badge = f"+₹{net_pnl:,.0f}" if net_pnl >= 0 else f"-₹{abs(net_pnl):,.0f}"
+    st.success(f"🏆 **कुल ट्रेड:** {total} | **जीत:** {wins} | **सटीकता:** {round((wins/total)*100, 1)}% | **कुल शुद्ध ₹ हिसाब:** {pnl_badge}")
+    st.dataframe(hist_df, use_container_width=True)
+
+    card_h = 175 + (len(st.session_state.trade_history) * 45)
+    card_img = Image.new("RGB", (1020, card_h), color=(255, 255, 255))
+    draw = ImageDraw.Draw(card_img)
+
+    draw.rectangle([0, 0, 1020, 70], fill=(20, 40, 80))
+    draw.text((25, 24), f"GOLD MINI (100g) SCORECARD  |  Trades: {total}  |  Wins: {wins}  |  Accuracy: {round((wins/total)*100, 1)}%  |  Net P&L: {pnl_badge}", fill=(255, 255, 255))
+    draw.text((25, 90), "Time       Signal      Strike          Capital Used     Sold Value       Net P&L (Rs)     Result", fill=(40, 40, 40))
+    draw.line([(20, 115), (1000, 115)], fill=(180, 180, 180), width=2)
+
+    y_pos = 132
+    for row in st.session_state.trade_history:
+        res_clean = "TARGET HIT" if "TARGET" in row["परिणाम"] else "SL HIT"
+        row_color = (0, 130, 60) if "TARGET" in res_clean else (200, 0, 0)
+        cap_s = row["लगी पूंजी (₹)"].replace("₹", "Rs.")
+        sold_s = row["बिक्री मूल्य (₹)"].replace("₹", "Rs.")
+        pnl_s = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "Rs.")
+        line_txt = f"{row['समय']:<10} {row['signal']:<11} {str(row['strike']):<15} {cap_s:<16} {sold_s:<16} {pnl_s:<16} {res_clean}"
+        draw.text((25, y_pos), line_txt, fill=row_color)
+        y_pos += 42
+
+    buf = io.BytesIO()
+    card_img.save(buf, format="JPEG", quality=95)
+    st.download_button("📸 पूरा ₹ हिसाब JPEG फोटो में डाउनलोड करें", data=buf.getvalue(), file_name="Gold_Mini_PnL_Scorecard.jpg", mime="image/jpeg")
+else:
+    st.caption("अभी तक कोई ट्रेड पूरा नहीं हुआ है। जैसे ही AI कोई BUY सिग्नल देगा, वह 1 लॉट (100g) की पूंजी दर्ज करके अगली फोटो पर बिक्री व ₹ लाभ/हानि दिखाएगा।")
