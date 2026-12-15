@@ -162,7 +162,6 @@ if st.button("🗑️ पुराना हिसाब और फोटो म
     st.rerun()
 
 if st.session_state.trade_history:
-if st.session_state.trade_history:
     display_cols = ["समय", "बंद समय", "signal", "strike", "लगी पूंजी (₹)", "बिक्री मूल्य (₹)", "शुद्ध लाभ/हानि (₹)", "परिणाम"]
     hist_df = pd.DataFrame(st.session_state.trade_history)[display_cols]
 
