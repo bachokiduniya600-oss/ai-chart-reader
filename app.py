@@ -53,7 +53,7 @@ with col1:
 with col2:
     st.subheader("🎯 लाइव विश्लेषण और 1-लॉट ₹ ट्रैकर")
 
-        if st.button("🔔 Telegram अलर्ट टेस्ट करें"):
+    if st.button("🔔 Telegram अलर्ट टेस्ट करें"):
         send_tg_alert("✅ बधाई हो! आपका *Gold Mini Pro Radar* अब आपके Telegram से जुड़ चुका है।")
         st.success("संदेश भेज दिया गया है—अपना मोबाइल Telegram चेक करें!")
     if st.session_state.prev_img is not None:
