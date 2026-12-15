@@ -25,7 +25,22 @@ def send_tg_alert(text_msg):
         st.error("⚠️ Secrets में TELEGRAM_TOKEN या TELEGRAM_CHAT_ID खाली है!")
         return False
     try:
-                api_url = "https://" + "api.telegram.org" + "/bot" + str(tg_token).strip() + "/sendMessage"
+        host = "api.telegram.org"
+        api_url = f"https://{host}/bot{str(tg_token).strip()}/sendMessage"
+        r = requests.post(
+            api_url,
+            data={"chat_id": str(tg_chat).strip(), "text": text_msg},
+            timeout=8
+        )
+        if r.status_code == 200:
+            return True
+        else:
+            st.error(f"Telegram त्रुटि ({r.status_code}): {r.text}")
+            return False
+    except Exception as e:
+        st.error(f"कनेक्शन त्रुटि: {e}")
+        return False
+
        
       r = requests.post(
             api_url,
