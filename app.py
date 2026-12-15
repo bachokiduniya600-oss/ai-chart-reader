@@ -163,8 +163,7 @@ with col2:
                         if st.session_state.active_trade is None and res_data["signal"] in ["BUY CALL", "BUY PUT"]:
                             opt_b = float(res_data.get("opt_buy_price", 0))
                             cap_used = round(opt_b * 10, 2)
-                            st.session_state.active_trade = {
-                                                            send_tg_alert(f"🪙 *GOLD MINI अलर्ट!*\nसिग्नल: *{res_data['signal']}* ({res_data['strike']})\nEntry: *{res_data['fut_entry']}* | Target: *{res_data['fut_target']}* | SL: *{res_data['fut_sl']}*")
+                            st.session_state.active_trade = {                                 
                                 "समय": datetime.now().strftime("%I:%M %p"),
                                 "signal": res_data["signal"],
                                 "strike": res_data["strike"],
@@ -177,7 +176,7 @@ with col2:
                                 "capital": cap_used,
                                 "लगी पूंजी (₹)": f"₹{cap_used:,.0f}"
                             }
-
+                            send_tg_alert(f"🪙 *GOLD MINI अलर्ट!*\nसिग्नल: *{res_data['signal']}* ({res_data['strike']})\nEntry: *{res_data['fut_entry']}* | Target: *{res_data['fut_target']}* | SL: *{res_data['fut_sl']}*")
                         st.session_state.prev_img = curr_img
                         st.session_state.prev_time = datetime.now().strftime("%I:%M %p")
                         st.session_state.gold_verdict = res_data["analysis_hindi"]
