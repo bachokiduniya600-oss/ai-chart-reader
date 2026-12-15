@@ -162,3 +162,46 @@ if st.button("🗑️ पुराना हिसाब और फोटो म
     st.rerun()
 
 if st.session_state.trade_history:
+if st.session_state.trade_history:
+    display_cols = ["समय", "बंद समय", "signal", "strike", "लगी पूंजी (₹)", "बिक्री मूल्य (₹)", "शुद्ध लाभ/हानि (₹)", "परिणाम"]
+    hist_df = pd.DataFrame(st.session_state.trade_history)[display_cols]
+
+    wins = len(hist_df[hist_df["परिणाम"].str.contains("TARGET")])
+    total = len(hist_df)
+
+    # कुल शुद्ध लाभ/हानि की गणना
+    net_pnl = 0.0
+    for row in st.session_state.trade_history:
+        val_str = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "").replace(",", "").replace("+", "")
+        net_pnl += float(val_str)
+
+    pnl_badge = f"+₹{net_pnl:,.0f}" if net_pnl >= 0 else f"-₹{abs(net_pnl):,.0f}"
+    st.success(f"🏆 **कुल ट्रेड:** {total} | **जीत:** {wins} | **सटीकता:** {round((wins/total)*100, 1)}% | **कुल शुद्ध ₹ हिसाब:** {pnl_badge}")
+    st.dataframe(hist_df, use_container_width=True)
+
+    # स्कोरकार्ड की साफ JPEG फोटो बनाएं (रुपये के हिसाब के साथ)
+    card_h = 175 + (len(st.session_state.trade_history) * 45)
+    card_img = Image.new("RGB", (1020, card_h), color=(255, 255, 255))
+    draw = ImageDraw.Draw(card_img)
+
+    draw.rectangle([0, 0, 1020, 70], fill=(20, 40, 80))
+    draw.text((25, 24), f"GOLD MINI (100g) SCORECARD  |  Trades: {total}  |  Wins: {wins}  |  Accuracy: {round((wins/total)*100, 1)}%  |  Net P&L: {pnl_badge}", fill=(255, 255, 255))
+    draw.text((25, 90), "Time       Signal      Strike          Capital Used     Sold Value       Net P&L (Rs)     Result", fill=(40, 40, 40))
+    draw.line([(20, 115), (1000, 115)], fill=(180, 180, 180), width=2)
+
+    y_pos = 132
+    for row in st.session_state.trade_history:
+        res_clean = "TARGET HIT" if "TARGET" in row["परिणाम"] else "SL HIT"
+        row_color = (0, 130, 60) if "TARGET" in res_clean else (200, 0, 0)
+        cap_s = row["लगी पूंजी (₹)"].replace("₹", "Rs.")
+        sold_s = row["बिक्री मूल्य (₹)"].replace("₹", "Rs.")
+        pnl_s = row["शुद्ध लाभ/हानि (₹)"].replace("₹", "Rs.")
+        line_txt = f"{row['समय']:<10} {row['signal']:<11} {str(row['strike']):<15} {cap_s:<16} {sold_s:<16} {pnl_s:<16} {res_clean}"
+        draw.text((25, y_pos), line_txt, fill=row_color)
+        y_pos += 42
+
+    buf = io.BytesIO()
+    card_img.save(buf, format="JPEG", quality=95)
+    st.download_button("📸 पूरा ₹ हिसाब JPEG फोटो में डाउनलोड करें", data=buf.getvalue(), file_name="Gold_Mini_PnL_Scorecard.jpg", mime="image/jpeg")
+else:
+    st.caption("अभी तक कोई ट्रेड पूरा नहीं हुआ है। जैसे ही AI कोई BUY सिग्नल देगा, वह 1 लॉट (100g) की पूंजी दर्ज करके अगली फोटो पर बिक्री व ₹ लाभ/हानि दिखाएगा।")
